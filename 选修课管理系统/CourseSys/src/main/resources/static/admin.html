@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>教务管理员后台</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body class="container py-4 bg-light">
+
+<div class="d-flex justify-content-between align-items-center mb-4 bg-dark text-white p-3 rounded shadow">
+    <div>
+        <h4 id="welcomeText" class="mb-1">⚙️ 教务核心全功能闭环管控大盘</h4>
+        <small id="profileDetails" class="text-light" style="opacity: 0.85;">加载中...</small>
+    </div>
+    <div class="d-flex align-items-center">
+        <div class="me-4 text-end">
+            <span class="small d-block text-secondary fw-bold">全校选课大闸状态</span>
+            <button id="gateBtn" class="btn btn-sm btn-success fw-bold" onclick="toggleGate()">加载中...</button>
+        </div>
+        <button class="btn btn-warning btn-sm me-2" onclick="showPwdModal()">修改密码</button>
+        <button class="btn btn-outline-light btn-sm" onclick="logout()">退出登录</button>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100 border-0">
+            <div class="card-header bg-primary text-white fw-bold">👥 基础字典与实体录入管理</div>
+            <div class="card-body">
+                <h6 class="text-primary border-bottom pb-1">单条录入基础字典</h6>
+                <select id="userType" class="form-select mb-2" onchange="toggleAddUserForm()">
+                    <option value="student">👨‍🎓 录入学生</option>
+                    <option value="teacher">👨‍🏫 录入教师</option>
+                    <option value="course">📖 录入标准基础课</option>
+                    <option value="department">🏢 建立全新的院系字典</option>
+                </select>
+
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><input type="text" id="newUserId" class="form-control" placeholder="编号/工号/学号/院系号"></div>
+                    <div class="col-6"><input type="text" id="newUserName" class="form-control" placeholder="真实姓名/课程名称/院系名称"></div>
+                    <div class="col-12" id="deptCodeContainer"><input type="text" id="newUserDept" class="form-control" placeholder="所属院系代码(如:D001)"></div>
+                </div>
+
+                <div class="row g-2 mb-2" id="studentFields">
+                    <div class="col-4"><select id="newGender" class="form-select"><option value="男">男</option><option value="女">女</option></select></div>
+                    <div class="col-4"><input type="text" id="newMajor" class="form-control" placeholder="专业名称"></div>
+                    <div class="col-4"><input type="number" id="newEnrollYear" class="form-control" placeholder="入学年份"></div>
+                </div>
+                <div class="row g-2 mb-2 d-none" id="teacherFields">
+                    <div class="col-6"><input type="text" id="newTitle" class="form-control" placeholder="职称(如:副教授)"></div>
+                    <div class="col-6"><input type="text" id="newPhone" class="form-control" placeholder="联系手机号"></div>
+                </div>
+                <div class="row g-2 mb-2 d-none" id="courseFields">
+                    <div class="col-4"><input type="number" step="0.5" id="newCredits" class="form-control" placeholder="标准学分"></div>
+                    <div class="col-4"><input type="number" id="newHours" class="form-control" placeholder="标准总学时"></div>
+                    <div class="col-4"><input type="text" id="newDesc" class="form-control" placeholder="课程大纲简介"></div>
+                </div>
+
+                <button class="btn btn-primary btn-sm mb-4 w-100" onclick="addUser()">确认写入系统字典</button>
+
+                <h6 class="text-success border-bottom pb-1 mt-3">📊 Excel 智能批量双通道导入</h6>
+                <div class="row g-2 mb-2">
+                    <div class="col-4">
+                        <select id="importType" class="form-select form-select-sm" onchange="updateImportTip()">
+                            <option value="student">👨‍🎓 批量导入学生</option>
+                            <option value="teacher">👨‍🏫 批量导入教师</option>
+                        </select>
+                    </div>
+                    <div class="col-8"><input type="file" class="form-control form-control-sm" id="excelFile" accept=".xlsx, .xls"></div>
+                </div>
+                <button class="btn btn-success btn-sm w-100" onclick="importExcel()">执行 Excel 批量流水清洗落库</button>
+                <small class="text-muted d-block mb-4 mt-1" id="importTip" style="font-size: 0.75rem;">学生列顺序：学号 | 姓名 | 性别 | 院系代码 | 专业 | 入学年份</small>
+
+                <h6 class="text-danger border-bottom pb-1 mt-3">快速单人实体剥离</h6>
+                <div class="input-group mb-3">
+                    <input type="text" id="delUserId" class="form-control" placeholder="输入待注销的人员唯一业务ID">
+                    <button class="btn btn-outline-danger" onclick="deleteSingleUser('student')">销学生</button>
+                    <button class="btn btn-outline-danger" onclick="deleteSingleUser('teacher')">销教师</button>
+                    <button class="btn btn-outline-danger" onclick="deleteSingleUser('department')">销院系</button>
+                </div>
+                <h6 class="text-danger border-bottom pb-1 mt-3">毕业生周期一键清洗</h6>
+                <div class="input-group"><input type="number" id="batchDelYear" class="form-control border-danger" placeholder="离校入学年份"><button class="btn btn-danger" onclick="batchDeleteStudents()">硬核清退整届学生记录</button></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-6 mb-4">
+        <div class="card shadow-sm h-100 border-0">
+            <div class="card-header bg-success text-white fw-bold">📚 本学期执行开课计划下发发布</div>
+            <div class="card-body">
+                <h6 class="text-success border-bottom pb-1">发布新一轮开课计划表单</h6>
+                <div class="row g-2 mb-2">
+                    <div class="col-6"><input type="text" id="offCourseId" class="form-control" placeholder="关联基础字典课程号(如C001)"></div>
+                    <div class="col-6"><input type="text" id="offTeacherId" class="form-control" placeholder="任课教师唯一工号(如T2001)"></div>
+                    <div class="col-6"><input type="text" id="offClassroom" class="form-control" placeholder="安排上课课室地点"></div>
+                    <div class="col-6"><input type="text" id="offSchedule" class="form-control" placeholder="设定时间排期(如:周五1-2节)"></div>
+                    <div class="col-12"><input type="number" id="offCapacity" class="form-control" placeholder="限定接收名额上限"></div>
+                </div>
+                <button class="btn btn-success btn-sm w-100 mt-3" onclick="addOffering()">正式下发通告全校学生选课</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<h5 class="mt-4 border-bottom pb-2 text-primary fw-bold">📊 全校实体大池动态可视化管理大盘</h5>
+<div class="card shadow-sm mb-3 border-0">
+    <div class="card-body bg-white row g-3">
+        <div class="col-md-4"><select id="filterDept" class="form-select" onchange="applyFilters()"><option value="">-- 全校所有学院 --</option></select></div>
+        <div class="col-md-4"><input type="text" id="filterKeyword" class="form-control" placeholder="键入任何业务编号/检索词实时过滤..." oninput="applyFilters()"></div>
+    </div>
+</div>
+
+<ul class="nav nav-tabs mt-3" id="adminTabs">
+    <li class="nav-item"><button class="nav-link active fw-bold" data-bs-toggle="tab" data-bs-target="#tab-students">👨‍🎓 学生全库</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#tab-teachers">👨‍🏫 教师全库</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#tab-courses">📖 基础字典课程字典库</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#tab-offerings">📚 实时开课发布底座库</button></li>
+    <li class="nav-item"><button class="nav-link fw-bold" data-bs-toggle="tab" data-bs-target="#tab-depts">🏢 院系组织架构树</button></li>
+</ul>
+
+<div class="tab-content bg-white p-3 border border-top-0 rounded-bottom mb-5 shadow-sm">
+    <div class="tab-pane fade show active" id="tab-students"><table class="table table-hover align-middle"><tbody id="tb-students"></tbody></table></div>
+    <div class="tab-pane fade" id="tab-teachers"><table class="table table-hover align-middle"><tbody id="tb-teachers"></tbody></table></div>
+    <div class="tab-pane fade" id="tab-courses"><table class="table table-hover align-middle"><tbody id="tb-courses"></tbody></table></div>
+    <div class="tab-pane fade" id="tab-offerings"><table class="table table-hover align-middle"><tbody id="tb-offerings"></tbody></table></div>
+    <div class="tab-pane fade" id="tab-depts"><table class="table table-hover align-middle"><tbody id="tb-depts"></tbody></table></div>
+</div>
+
+<div class="modal fade" id="editModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-warning"><h5 class="modal-title text-dark">✍️ 字典项全属性覆盖维护</h5><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body" id="editModalBody"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">离场</button><button type="button" class="btn btn-primary btn-sm" onclick="submitEdit()">确认更正保存</button></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="pwdModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-warning"><h6 class="modal-title text-dark fw-bold">🔐 修改自身管理口令</h6><button type="button" class="btn-close" data-bs-dismiss="modal"></button></div>
+            <div class="modal-body">
+                <div class="mb-3"><input type="password" id="oldPwd" class="form-control" placeholder="当前老密码"></div>
+                <div class="mb-3"><input type="password" id="newPwd" class="form-control" placeholder="敲入新密码"></div>
+                <div class="mb-2"><input type="password" id="confirmPwd" class="form-control" placeholder="再次输入确认"></div>
+            </div>
+            <div class="modal-footer"><button class="btn btn-primary w-100 btn-sm" onclick="submitPwdChange()">立项更正</button></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let rawAdminData = { students: [], teachers: [], courses: [], offerings: [], departments: [] };
+    let currentEditTarget = {}; let editModalInstance, pwdModalInstance;
+
+    window.onload = function() {
+        const id = localStorage.getItem("loggedInUserId"); if(localStorage.getItem("loggedInRole") !== "admin") return window.location.href = "login.html";
+        editModalInstance = new bootstrap.Modal(document.getElementById('editModal')); pwdModalInstance = new bootstrap.Modal(document.getElementById('pwdModal'));
+        fetch(`http://localhost:8080/api/user/profile?userId=${id}&role=admin`).then(res => res.json()).then(res => {
+            if(res.success) {
+                document.getElementById("welcomeText").innerText = "⚙️ 超级总长官后台：" + res.data.name;
+                document.getElementById("profileDetails").innerText = `超级编号：${res.data.id} | 核心管区：教务处`;
+            }
+        });
+        getGateStatus(); loadAllData();
+    };
+
+    // 获取选课大闸开关状态
+    function getGateStatus() {
+        fetch('http://localhost:8080/api/admin/enrollment/status').then(res=>res.json()).then(d=>{
+            const btn = document.getElementById("gateBtn");
+            if(d.data.open) { btn.className = "btn btn-sm btn-success fw-bold"; btn.innerText = "🟢 通道开通中 (点击关闭)"; }
+            else { btn.className = "btn btn-sm btn-danger fw-bold"; btn.innerText = "🔴 已熔断锁死 (点击开启)"; }
+        });
+    }
+    function toggleGate() {
+        fetch('http://localhost:8080/api/admin/enrollment/toggle', {method:'POST'}).then(res=>res.json()).then(d=>{ alert(d.message); getGateStatus(); });
+    }
+
+    // 一键执行密码还原初始化为 123456
+    function resetUserPwd(role, userId) {
+        if(!confirm(`确认把账号【${userId}】的登录口令强制洗掉并还原为初始密码 123456 吗？`)) return;
+        fetch('http://localhost:8080/api/admin/resetPassword', {
+            method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({role:role, userId:userId})
+        }).then(res=>res.json()).then(d=>{ alert(d.success?"✅ "+d.message:"❌ "+d.message); });
+    }
+
+    // 🌟 核心修复方法：拆解外层 "data" 包裹项
+    function loadAllData() {
+        fetch('http://localhost:8080/api/admin/allDataV2').then(res => res.json()).then(resObj => {
+            if(resObj.success) {
+                // 🚀 重点：把真正的数据体 resObj.data 赋给全局变量
+                rawAdminData = resObj.data;
+
+                const deptSelect = document.getElementById("filterDept");
+                deptSelect.innerHTML = `<option value="">-- 全校所有学院 --</option>`;
+
+                // 从校准后的属性里循环渲染院系下拉菜单
+                if(rawAdminData.departments) {
+                    rawAdminData.departments.forEach(d => {
+                        deptSelect.innerHTML += `<option value="${d.deptId}">${d.deptName}</option>`;
+                    });
+                }
+                applyFilters(); // 顺利通关，触发渲染
+            }
+        }).catch(e => console.error("数据大盘加载异常:", e));
+    }
+
+    // 全自动安全保护模糊过滤中心
+    function applyFilters() {
+        const dept = document.getElementById("filterDept").value;
+        const key = document.getElementById("filterKeyword").value.toLowerCase().trim();
+        const safeString = (val) => String(val || '').toLowerCase();
+
+        const studentFilter = (s) => (!dept || s.deptId === dept) && (!key || safeString(s.name).includes(key) || safeString(s.id).includes(key) || safeString(s.major).includes(key));
+        const teacherFilter = (t) => (!dept || t.deptId === dept) && (!key || safeString(t.name).includes(key) || safeString(t.id).includes(key) || safeString(t.title).includes(key));
+        const courseFilter = (c) => !key || safeString(c.name || c.courseName).includes(key) || safeString(c.id).includes(key);
+        const offeringFilter = (o) => (!dept || o.deptId === dept) && (!key || safeString(o.courseName || o.CourseName).includes(key) || safeString(o.teacher || o.RealName).includes(key) || safeString(o.id).includes(key));
+        const deptFilter = (d) => !key || safeString(d.deptName || d.DeptName).includes(key) || safeString(d.deptId || d.DeptID).includes(key);
+
+        renderTableComponents(
+            (rawAdminData.students || []).filter(studentFilter),
+            (rawAdminData.teachers || []).filter(teacherFilter),
+            (rawAdminData.courses || []).filter(courseFilter),
+            (rawAdminData.offerings || []).filter(offeringFilter),
+            (rawAdminData.departments || []).filter(deptFilter)
+        );
+    }
+
+    // 动态大屏渲染器
+    function renderTableComponents(students, teachers, courses, offerings, depts) {
+        document.getElementById("tb-students").innerHTML = students.map(s =>
+            `<tr><td>${s.id}</td><td class="fw-bold">${s.name || ''}</td><td>${s.deptName || '未分配'}</td><td>${s.major || ''}</td>
+            <td class="text-end">
+                <button class="btn btn-outline-warning btn-sm" onclick='openEditModal("student", ${JSON.stringify(s)})'>✏️ 改属性</button>
+                <button class="btn btn-outline-dark btn-sm ms-1" onclick="resetUserPwd('student','${s.id}')">🔑 重置密码</button>
+            </td></tr>`
+        ).join('') || `<tr><td class="text-center text-muted py-3">⚠️ 没有检索到相符的学生数据</td></tr>`;
+
+        document.getElementById("tb-teachers").innerHTML = teachers.map(t =>
+            `<tr><td>${t.id}</td><td class="fw-bold">${t.name || ''}</td><td>${t.deptName || '未分配'}</td><td>${t.title || ''}</td>
+            <td class="text-end">
+                <button class="btn btn-outline-warning btn-sm" onclick='openEditModal("teacher", ${JSON.stringify(t)})'>✏️ 改属性</button>
+                <button class="btn btn-outline-dark btn-sm ms-1" onclick="resetUserPwd('teacher','${t.id}')">🔑 重置密码</button>
+            </td></tr>`
+        ).join('') || `<tr><td class="text-center text-muted py-3">⚠️ 没有检索到相符的教师数据</td></tr>`;
+
+        document.getElementById("tb-courses").innerHTML = courses.map(c =>
+            `<tr><td><strong>${c.id}</strong></td><td class="fw-bold text-success">${c.name || ''}</td><td>学分: ${c.credits || 0} | 学时: ${c.hours || 0}</td><td>${c.desc || '暂无说明'}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-warning" onclick='openEditModal("course", ${JSON.stringify(c)})'>✏️ 修改大纲</button></td></tr>`
+        ).join('') || `<tr><td class="text-center text-muted py-3">⚠️ 基础字典课程字典库为空</td></tr>`;
+
+        document.getElementById("tb-offerings").innerHTML = offerings.map(o => {
+            const oId = o.id; const cName = o.CourseName || ''; const tName = o.RealName || ''; const classroom = o.Classroom || ''; const schedule = o.ScheduleInfo || ''; const selected = o.selected !== undefined ? o.selected : 0; const capacity = o.capacity !== undefined ? o.capacity : 0;
+            return `<tr><td>${oId}</td><td class="text-primary fw-bold">${cName}</td><td>${tName}</td><td>${classroom} | ${schedule}</td><td>${selected} / ${capacity}</td>
+            <td class="text-end"><button class="btn btn-sm btn-outline-warning" onclick='openEditModal("offering", ${JSON.stringify(o)})'>✏️ 换班额</button>
+            <button class="btn btn-sm btn-outline-danger ms-1" onclick="deleteOffering(${oId})">🗑️ 级联下架</button></td></tr>`;
+        }).join('') || `<tr><td class="text-center text-muted py-3">⚠️ 没有检索到符合的选课排课流水</td></tr>`;
+
+        document.getElementById("tb-depts").innerHTML = depts.map(d => {
+            const dId = d.deptId; const dName = d.deptName || '';
+            return `<tr><td><span class="badge bg-dark">${dId}</span></td><td class="fw-bold text-secondary fs-6">${dName}</td>
+            <td class="text-end">
+                <button class="btn btn-sm btn-outline-warning" onclick='openEditModal("department", ${JSON.stringify(d)})'>✏️ 改院系名</button>
+                <button class="btn btn-sm btn-outline-danger ms-1" onclick="deleteDept('${dId}')">🗑️ 彻底注销</button>
+            </td></tr>`;
+        }).join('') || `<tr><td class="text-center text-muted py-3">⚠️ 当前无任何匹配的院系组织节点</td></tr>`;
+    }
+
+    function toggleAddUserForm() {
+        const type = document.getElementById("userType").value;
+        document.getElementById("studentFields").classList.add('d-none'); document.getElementById("teacherFields").classList.add('d-none'); document.getElementById("courseFields").classList.add('d-none'); document.getElementById("deptCodeContainer").classList.remove('d-none');
+        if(type === 'student') document.getElementById("studentFields").classList.remove('d-none');
+        else if(type === 'teacher') document.getElementById("teacherFields").classList.remove('d-none');
+        else if(type === 'course') { document.getElementById("courseFields").classList.remove('d-none'); document.getElementById("deptCodeContainer").classList.add('d-none'); }
+        else if(type === 'department') { document.getElementById("deptCodeContainer").classList.add('d-none'); }
+    }
+
+    function adminAction(url, payload) {
+        fetch('http://localhost:8080/api/admin/' + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }).then(res => res.json()).then(data => {
+            alert(data.success ? "✅ 动作执行成功！" : "❌ 数据库核心退回：" + data.message); if (data.success) { loadAllData(); editModalInstance.hide(); }
+        });
+    }
+
+    function addUser() {
+        const type = document.getElementById("userType").value;
+        const payload = { [type + "Id"]: document.getElementById("newUserId").value, [type==='course'?'courseName':(type==='department'?'deptName':'realName')]: document.getElementById("newUserName").value, deptId: document.getElementById("newUserDept").value };
+        if(type === 'student') { payload.gender = document.getElementById("newGender").value; payload.major = document.getElementById("newMajor").value; payload.enrollYear = document.getElementById("newEnrollYear").value; }
+        else if(type === 'teacher') { payload.title = document.getElementById("newTitle").value; payload.phone = document.getElementById("newPhone").value; }
+        else if(type === 'course') { payload.credits = document.getElementById("newCredits").value; payload.totalHours = document.getElementById("newHours").value; payload.description = document.getElementById("newDesc").value; }
+        else if(type === 'department') { payload.deptId = document.getElementById("newUserId").value; }
+        adminAction(type === 'student' ? 'addStudent' : (type === 'teacher' ? 'addTeacher' : (type === 'course' ? 'addCourse' : 'addDept')), payload);
+    }
+
+    function updateImportTip() {
+        const type = document.getElementById("importType").value; const tip = document.getElementById("importTip");
+        tip.innerHTML = type === 'student' ? "学生列顺序：学号 | 姓名 | 性别 | 院系代码 | 专业 | 入学年份" : "教师列顺序：工号 | 姓名 | 院系代码 | 职称 | 手机号";
+    }
+
+    function importExcel() {
+        const fileInput = document.getElementById("excelFile"); const type = document.getElementById("importType").value; if(fileInput.files.length === 0) return alert("选择表格文件！");
+        const formData = new FormData(); formData.append("file", fileInput.files[0]); const route = type === 'student' ? 'importStudents' : 'importTeachers';
+        fetch('http://localhost:8080/api/admin/' + route, { method: 'POST', body: formData }).then(res => res.json()).then(data => {
+            alert(data.success ? "✅ " + data.message : "❌ " + data.message); if(data.success) { fileInput.value = ""; loadAllData(); }
+        }).catch(e => alert("🚨 文件过大或格式错配"));
+    }
+
+    function deleteSingleUser(type) {
+        const id = document.getElementById("delUserId").value; if(!id || !confirm(`危险操作：确定要彻底抹除实体【${id}】所有相关流水和记录吗？`)) return;
+        let key = type + "Id"; if (type === 'department') key = "deptId";
+        adminAction(type === 'student' ? 'deleteStudent' : (type === 'teacher' ? 'deleteTeacher' : 'deleteDept'), { [key]: id });
+    }
+
+    function deleteDept(id) { if(confirm("确定注销此院系字典？")) adminAction('deleteDept', {deptId: id}); }
+    function batchDeleteStudents() { const year = document.getElementById("batchDelYear").value; if(!year) return alert("年份不能为空"); if(confirm(`🚨 熔断警报：这会批量洗掉 ${year} 级所有学生，确认？`)) adminAction('batchDeleteStudents', { enrollYear: year }); }
+    function addOffering() { const payload = { courseId: document.getElementById("offCourseId").value, teacherId: document.getElementById("offTeacherId").value, classroom: document.getElementById("offClassroom").value, schedule: document.getElementById("offSchedule").value, capacity: document.getElementById("offCapacity").value }; adminAction('addOffering', payload); }
+    function deleteOffering(id) { if(confirm("⚠️ 此操作将全自动清退选修该班级的全部学生并回收容量名额，确认级联下架？")) adminAction('deleteOffering', { offeringId: id }); }
+
+    function openEditModal(type, dataObj) {
+        currentEditTarget = { type: type, id: dataObj.id || dataObj.deptId }; const body = document.getElementById("editModalBody");
+        if(type === 'student') {
+            body.innerHTML = `<div class="mb-2"><label>学号</label><input class="form-control" value="${dataObj.id}" disabled></div><div class="mb-2"><label>修正真实姓名</label><input class="form-control" id="editName" value="${dataObj.name}"></div><div class="mb-2"><label>院系归属代码</label><input class="form-control" id="editDept" value="${dataObj.deptId}"></div><div class="mb-2"><label>更正专业班级</label><input class="form-control" id="editMajor" value="${dataObj.major}"></div>`;
+        } else if(type === 'teacher') {
+            body.innerHTML = `<div class="mb-2"><label>工号</label><input class="form-control" value="${dataObj.id}" disabled></div><div class="mb-2"><label>修正真实姓名</label><input class="form-control" id="editName" value="${dataObj.name}"></div><div class="mb-2"><label>院系归属代码</label><input class="form-control" id="editDept" value="${dataObj.deptId}"></div><div class="mb-2"><label>晋升职称评定</label><input class="form-control" id="editTitle" value="${dataObj.title}"></div>`;
+        } else if(type === 'course') {
+            body.innerHTML = `<div class="mb-2"><label>标准课号</label><input class="form-control" value="${dataObj.id}" disabled></div><div class="mb-2"><label>更正名</label><input class="form-control" id="editCourseName" value="${dataObj.name || ''}"></div><div class="mb-2"><label>调整规定学分</label><input type="number" step="0.1" class="form-control" id="editCredits" value="${dataObj.credits || 0}"></div><div class="mb-2"><label>核定总学时</label><input type="number" class="form-control" id="editHours" value="${dataObj.hours || 0}"></div><div class="mb-2"><label>简介大纲</label><input class="form-control" id="editDesc" value="${dataObj.desc || ''}"></div>`;
+        } else if(type === 'offering') {
+            body.innerHTML = `<div class="mb-2"><label>排课码</label><input class="form-control" value="${dataObj.id}" disabled></div><div class="mb-2"><label>迁移新课室</label><input class="form-control" id="editClassroom" value="${dataObj.Classroom || ''}"></div><div class="mb-2"><label>重排时间窗口</label><input class="form-control" id="editSchedule" value="${dataObj.ScheduleInfo || ''}"></div><div class="mb-2"><label>班额容量扩容/缩容</label><input type="number" class="form-control" id="editCapacity" value="${dataObj.capacity || 0}"></div>`;
+        } else if(type === 'department') {
+            body.innerHTML = `<div class="mb-2"><label>院系编码</label><input class="form-control" value="${dataObj.deptId}" disabled></div><div class="mb-2"><label>重命名院系名称</label><input class="form-control" id="editDeptName" value="${dataObj.deptName}"></div>`;
+        }
+        editModalInstance.show();
+    }
+
+    function submitEdit() {
+        const type = currentEditTarget.type; let payload = {}, url = "";
+        if(type === 'student') { url = "updateStudent"; payload = { studentId: currentEditTarget.id, realName: document.getElementById("editName").value, deptId: document.getElementById("editDept").value, major: document.getElementById("editMajor").value }; }
+        else if (type === 'teacher') { url = "updateTeacher"; payload = { teacherId: currentEditTarget.id, realName: document.getElementById("editName").value, deptId: document.getElementById("editDept").value, title: document.getElementById("editTitle").value }; }
+        else if (type === 'course') { url = "updateCourse"; payload = { courseId: currentEditTarget.id, courseName: document.getElementById("editCourseName").value, credits: document.getElementById("editCredits").value, totalHours: document.getElementById("editHours").value, description: document.getElementById("editDesc").value }; }
+        else if (type === 'offering') { url = "updateOffering"; payload = { offeringId: currentEditTarget.id, classroom: document.getElementById("editClassroom").value, schedule: document.getElementById("editSchedule").value, capacity: document.getElementById("editCapacity").value }; }
+        else if (type === 'department') { url = "updateDept"; payload = { deptId: currentEditTarget.id, deptName: document.getElementById("editDeptName").value }; }
+        adminAction(url, payload);
+    }
+
+    function showPwdModal() { document.getElementById("oldPwd").value = ""; document.getElementById("newPwd").value = ""; document.getElementById("confirmPwd").value = ""; pwdModalInstance.show(); }
+    function submitPwdChange() {
+        const oldPwd = document.getElementById("oldPwd").value; const newPwd = document.getElementById("newPwd").value; const confirmPwd = document.getElementById("confirmPwd").value;
+        if(!oldPwd || !newPwd || !confirmPwd) return alert("留空警告"); if(newPwd !== confirmPwd) return alert("校验不一致");
+        fetch('http://localhost:8080/api/changePassword', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ role: 'admin', userId: localStorage.getItem("loggedInUserId"), oldPassword: oldPwd, newPassword: newPwd }) }).then(res => res.json()).then(data => {
+            if(data.success) { alert("密码修改成功，安全注销..."); logout(); } else alert("错误：" + data.message);
+        });
+    }
+
+    function logout() { localStorage.clear(); window.location.href = "login.html"; }
+</script>
+</body>
+</html>

@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生选课系统 - 选课大厅</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        body { background-color: #f8f9fa; padding-top: 30px; padding-bottom: 50px;}
+        .course-card { transition: transform 0.2s; border: none; border-radius: 10px;}
+        .course-card:hover { transform: translateY(-5px); box-shadow: 0 8px 20px rgba(0,0,0,0.1); }
+        .user-info-bar { background-color: #e9ecef; border-radius: 8px; padding: 15px 20px; display: flex; justify-content: space-between; align-items: center; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2 class="text-center mb-4">🎓 2026 秋季学期学生选课系统</h2>
+
+    <div class="user-info-bar mb-4 shadow-sm">
+        <div>
+            <h5 class="mb-1" id="welcomeText">👨‍🎓 欢迎，正在加载...</h5>
+            <small class="text-muted" id="studentIdText">当前学号：</small>
+        </div>
+        <button class="btn btn-outline-danger btn-sm" onclick="logout()">退出登录</button>
+    </div>
+
+    <h4 class="mb-3">📚 实时可选课程列表</h4>
+    <div class="row" id="courseList">
+        <div class="col-12 text-center mt-5">
+            <div class="spinner-border text-primary" role="status"></div>
+            <p class="mt-2 text-muted">正在从数据库拉取最新开课计划...</p>
+        </div>
+    </div>
+</div>
+
+<script>
+    // 1. 页面一加载，就执行检查和拉取
+    window.onload = function() {
+        checkLogin();
+        loadCourses();
+    };
+
+    // 2. 检查用户是否已经登录
+    function checkLogin() {
+        const studentId = localStorage.getItem("loggedInStudentId");
+        const studentName = localStorage.getItem("loggedInStudentName");
+
+        // 如果找不到学号，说明没登录，直接踢回登录页
+        if (!studentId) {
+            alert("⚠️ 您还未登录，请先登录！");
+            window.location.href = "login.html";
+            return;
+        }
+
+        // 把名字和学号显示在页面上
+        document.getElementById("welcomeText").innerText = "👨‍🎓 欢迎，" + studentName;
+        document.getElementById("studentIdText").innerText = "当前学号：" + studentId;
+    }
+
+    // 3. 从后端接口动态拉取课程列表
+    function loadCourses() {
+        fetch('http://localhost:8080/api/courses')
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    renderCourses(data.data); // 调用渲染函数
+                } else {
+                    alert("❌ 获取课程失败：" + data.message);
+                }
+            })
+            .catch(error => {
+                console.error('获取课程异常:', error);
+                document.getElementById('courseList').innerHTML = `<p class="text-danger">🚨 网络异常，无法拉取课程列表。</p>`;
+            });
+    }
+
+    // 4. 把后端传来的 JSON 数据变成网页上的 HTML 卡片
+    function renderCourses(courses) {
+        const courseListDiv = document.getElementById('courseList');
+        courseListDiv.innerHTML = ""; // 清空之前的“正在加载”转圈动画
+
+        // 循环遍历每一门课
+        courses.forEach(course => {
+            // 计算名额是否已满
+            const isFull = course.selectedCount >= course.capacity;
+            const btnClass = isFull ? "btn-secondary disabled" : "btn-primary";
+            const btnText = isFull ? "名额已满" : "立即选课";
+
+            // 拼接 HTML 卡片
+            const cardHtml = `
+                <div class="col-md-4 mb-4">
+                    <div class="card course-card h-100 shadow-sm">
+                        <div class="card-body d-flex flex-column">
+                            <h5 class="card-title text-primary">${course.courseName}</h5>
+                            <h6 class="card-subtitle mb-3 text-muted">开课编号: ${course.offeringId}</h6>
+                            <p class="card-text text-secondary" style="font-size: 0.9rem;">${course.description || '暂无简介'}</p>
+                            <div class="mt-auto">
+                                <p class="${isFull ? 'text-secondary' : 'text-danger'} fw-bold mb-3">
+                                    已选/容量：${course.selectedCount} / ${course.capacity}
+                                </p>
+                                <button class="btn ${btnClass} w-100" onclick="enrollCourse(${course.offeringId})">
+                                    ${btnText}
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+            // 把拼好的卡片塞进网页里
+            courseListDiv.innerHTML += cardHtml;
+        });
+    }
+
+    // 5. 执行选课请求
+    function enrollCourse(offeringId) {
+        const studentId = localStorage.getItem("loggedInStudentId");
+
+        fetch('http://localhost:8080/api/enroll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ studentId: studentId, offeringId: offeringId })
+        })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert("🎉 " + data.message);
+                    // 选课成功后，重新向后端拉取一次课程，数字就会自动更新！
+                    loadCourses();
+                } else {
+                    alert("❌ " + data.message);
+                }
+            })
+            .catch(error => {
+                alert("🚨 网络异常，选课请求失败！");
+            });
+    }
+
+    // 6. 退出登录
+    function logout() {
+        localStorage.clear(); // 清除浏览器记忆
+        window.location.href = "login.html"; // 跳回登录页
+    }
+</script>
+
+</body>
+</html>

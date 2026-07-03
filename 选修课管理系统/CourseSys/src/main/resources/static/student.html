@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>学生选课大厅</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        .section-title { border-left: 4px solid #0d6efd; padding-left: 10px; margin-bottom: 20px; }
+    </style>
+</head>
+<body class="container py-4">
+
+<div class="d-flex justify-content-between align-items-center mb-4 bg-light p-3 rounded shadow-sm border">
+    <div>
+        <h4 id="welcomeText" class="mb-1 text-primary">👨‍🎓 欢迎，同学</h4>
+        <small id="profileDetails" class="text-secondary fw-bold">正在加载个人信息...</small>
+    </div>
+    <div>
+        <button class="btn btn-warning btn-sm me-2" onclick="showPwdModal()">修改密码</button>
+        <button class="btn btn-outline-danger btn-sm" onclick="logout()">退出登录</button>
+    </div>
+</div>
+
+<h4 class="section-title">📂 我的已选课程记录 (含时间、地点与成绩)</h4>
+<div class="table-responsive mb-5">
+    <table class="table table-hover table-bordered align-middle shadow-sm bg-white">
+        <thead class="table-primary">
+        <tr>
+            <th>开课编号</th>
+            <th>课程名称</th>
+            <th>学分</th>
+            <th>授课教师</th>
+            <th>上课地点</th>
+            <th>上课时间</th>
+            <th>我的成绩</th>
+            <th>自主干预</th>
+        </tr>
+        </thead>
+        <tbody id="myCourseList"></tbody>
+    </table>
+</div>
+
+<h4 class="section-title">🌐 选课大厅 (全部开放课程)</h4>
+<div class="row" id="courseList"></div>
+
+<div class="modal fade" id="pwdModal" tabindex="-1">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">
+            <div class="modal-header bg-warning">
+                <h6 class="modal-title text-dark fw-bold">🔐 修改登录密码</h6>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div class="mb-3"><input type="password" id="oldPwd" class="form-control" placeholder="原密码"></div>
+                <div class="mb-3"><input type="password" id="newPwd" class="form-control" placeholder="新密码"></div>
+                <div class="mb-2"><input type="password" id="confirmPwd" class="form-control" placeholder="确认新密码"></div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary w-100" onclick="submitPwdChange()">确认修改</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    let pwdModalInstance;
+
+    window.onload = function() {
+        const id = localStorage.getItem("loggedInUserId");
+        if(localStorage.getItem("loggedInRole") !== "student") return window.location.href = "login.html";
+
+        pwdModalInstance = new bootstrap.Modal(document.getElementById('pwdModal'));
+
+        fetch(`http://localhost:8080/api/user/profile?userId=${id}&role=student`)
+            .then(res => res.json())
+            .then(res => {
+                if(res.success) {
+                    document.getElementById("welcomeText").innerText = "👨‍🎓 欢迎，" + res.data.name + " 同学";
+                    document.getElementById("profileDetails").innerText = `学号：${res.data.id} | 专业：${res.data.major} | 入学：${res.data.enrollYear}年`;
+                }
+            });
+        refreshAllData();
+    };
+
+    function refreshAllData() {
+        loadMyCourses();
+        loadAllCourses();
+    }
+
+    // 动态渲染我的课表（含大小写双向兼容，多后端适配）
+    function loadMyCourses() {
+        const id = localStorage.getItem("loggedInUserId");
+        fetch('http://localhost:8080/api/student/myCourses?studentId=' + id)
+            .then(res => res.json())
+            .then(data => {
+                const tbody = document.getElementById('myCourseList');
+                tbody.innerHTML = "";
+                if (data.success && data.data.length > 0) {
+                    data.data.forEach(c => {
+                        // 兼容处理不同后端带来的字段大小写差异
+                        const oId = c.OfferingID || c.offeringId;
+                        const cName = c.CourseName || c.courseName;
+                        const credits = c.Credits || c.credits;
+                        const tName = c.TeacherName || c.teacherName;
+                        const classroom = c.Classroom || c.classroom || '未分配';
+                        const schedule = c.ScheduleInfo || c.schedule || '未定';
+                        const score = c.Score !== undefined ? c.Score : c.score;
+
+                        // 成绩样式优雅渲染
+                        let scoreHtml = `<span class="badge bg-secondary">未录入</span>`;
+                        if (score !== null && score !== undefined && score !== '') {
+                            scoreHtml = `<span class="badge bg-success fs-6">${score} 分</span>`;
+                        }
+
+                        tbody.innerHTML += `
+                            <tr>
+                                <td>${oId}</td>
+                                <td class="fw-bold text-primary">${cName}</td>
+                                <td>${credits}</td>
+                                <td>${tName}</td>
+                                <td>📍 ${classroom}</td>
+                                <td>🕒 ${schedule}</td>
+                                <td>${scoreHtml}</td>
+                                <td><button class="btn btn-danger btn-sm" onclick="dropCourse(${oId}, '${cName}')">退课</button></td>
+                            </tr>`;
+                    });
+                } else {
+                    tbody.innerHTML = `<tr><td colspan="8" class="text-center text-muted py-3">当前尚未选择任何选修课程</td></tr>`;
+                }
+            });
+    }
+
+    function dropCourse(offeringId, courseName) {
+        if(!confirm(`⚠️ 确认要退掉【${courseName}】吗？`)) return;
+        fetch('http://localhost:8080/api/drop', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ studentId: localStorage.getItem("loggedInUserId"), offeringId: offeringId })
+        }).then(res => res.json()).then(data => {
+            alert(data.success ? "✅ " + data.message : "❌ " + data.message);
+            if(data.success) refreshAllData();
+        });
+    }
+
+    function loadAllCourses() {
+        fetch('http://localhost:8080/api/courses')
+            .then(res => res.json())
+            .then(data => {
+                const div = document.getElementById('courseList');
+                div.innerHTML = "";
+                if (data.success) {
+                    data.data.forEach(c => {
+                        const oId = c.OfferingID || c.offeringId;
+                        const cName = c.CourseName || c.courseName;
+                        const tName = c.TeacherName || c.teacherName;
+                        const classroom = c.Classroom || c.classroom;
+                        const schedule = c.ScheduleInfo || c.schedule;
+                        const selected = c.SelectedCount !== undefined ? c.SelectedCount : c.selectedCount;
+                        const capacity = c.Capacity !== undefined ? c.Capacity : c.capacity;
+
+                        const isFull = selected >= capacity;
+                        div.innerHTML += `
+                            <div class="col-md-4 mb-4">
+                                <div class="card h-100 shadow-sm border-0 bg-light">
+                                    <div class="card-body">
+                                        <h5 class="card-title text-primary fw-bold">${cName}</h5>
+                                        <h6 class="card-subtitle mb-3 text-muted">教师: ${tName} | 编号: ${oId}</h6>
+                                        <div class="mb-3 p-2 bg-white border rounded small">
+                                            <div>📍 地点：${classroom}</div><div>🕒 时间：${schedule}</div>
+                                        </div>
+                                        <p class="fw-bold mb-3 ${isFull ? 'text-secondary' : 'text-danger'}">已选/容量：${selected} / ${capacity}</p>
+                                        <button class="btn w-100 ${isFull ? 'btn-secondary disabled' : 'btn-primary'}"
+                                            onclick="enrollCourse(${oId})">${isFull ? "名额已满" : "立即选课"}</button>
+                                    </div>
+                                </div>
+                            </div>`;
+                    });
+                }
+            });
+    }
+
+    function enrollCourse(id) {
+        fetch('http://localhost:8080/api/enroll', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ studentId: localStorage.getItem("loggedInUserId"), offeringId: id })
+        }).then(res => res.json()).then(data => {
+            alert(data.success ? "🎉 " + data.message : "❌ " + data.message);
+            if(data.success) refreshAllData();
+        });
+    }
+
+    function showPwdModal() {
+        document.getElementById("oldPwd").value = "";
+        document.getElementById("newPwd").value = "";
+        document.getElementById("confirmPwd").value = "";
+        pwdModalInstance.show();
+    }
+
+    function submitPwdChange() {
+        const oldPwd = document.getElementById("oldPwd").value;
+        const newPwd = document.getElementById("newPwd").value;
+        const confirmPwd = document.getElementById("confirmPwd").value;
+        if(!oldPwd || !newPwd || !confirmPwd) return alert("请填写完整！");
+        if(newPwd !== confirmPwd) return alert("两次输入不一致！");
+
+        fetch('http://localhost:8080/api/changePassword', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ role: localStorage.getItem("loggedInRole"), userId: localStorage.getItem("loggedInUserId"), oldPassword: oldPwd, newPassword: newPwd })
+        }).then(res => res.json()).then(data => {
+            if(data.success) { alert("✅ 修改成功！请重新登录。"); logout(); }
+            else alert("❌ " + data.message);
+        });
+    }
+
+    function logout() { localStorage.clear(); window.location.href = "login.html"; }
+</script>
+</body>
+</html>
